@@ -1,0 +1,25 @@
+[project]
+name = "tcrl"
+version = "0.1.0"
+description = "RL post-training of an LLM agent for tensor contraction planning with verifiable rewards"
+requires-python = ">=3.11"
+dependencies = [
+    "torch>=2.4",
+    "transformers>=4.46",
+    "peft>=0.13",
+    "numpy",
+    "pyyaml",
+    "matplotlib",
+    "tqdm",
+    "pytest",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
