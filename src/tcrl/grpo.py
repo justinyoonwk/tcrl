@@ -72,6 +72,8 @@ def main() -> None:
     ap.add_argument("--lr", type=float, default=3e-5)
     ap.add_argument("--train-batch-size", type=int, default=32)
     ap.add_argument("--rollout-batch-size", type=int, default=128)
+    ap.add_argument("--micro-batch-size", type=int, default=8,
+                    help="gradient-accumulation chunk; bounds activation memory, does not change the update")
     ap.add_argument("--n-min", type=int, default=5)
     ap.add_argument("--n-max", type=int, default=8)
     ap.add_argument("--eval-every", type=int, default=20)
@@ -129,29 +131,39 @@ def main() -> None:
             rng.shuffle(batch)
             for s in range(0, len(batch), args.train_batch_size):
                 mb = batch[s:s + args.train_batch_size]
-                lp, ent = policy.score([b[0] for b in mb], [b[1] for b in mb], args.temperature)
-                old = torch.tensor([b[2] for b in mb], device=lp.device)
-                A = torch.tensor([b[3] for b in mb], device=lp.device)
-                if args.algo == "ppo":
-                    ratio = torch.exp(lp - old)
-                    pg = -torch.min(ratio * A, ratio.clamp(1 - args.clip, 1 + args.clip) * A).mean()
-                    stats["clip_frac"].append(((ratio - 1).abs() > args.clip).float().mean().item())
-                else:
-                    pg = -(lp * A).mean()
-                loss = pg - args.ent_coef * ent.mean()
-                if args.sil_coef > 0 and len(elite) >= args.sil_batch:
-                    sb = rng.sample(list(elite), args.sil_batch)
-                    slp, _ = policy.score([b[0] for b in sb], [b[1] for b in sb])
+                sb = (rng.sample(list(elite), args.sil_batch)
+                      if args.sil_coef > 0 and len(elite) >= args.sil_batch else [])
+                # Gradient accumulation over micro-batches: the minibatch loss and update are
+                # unchanged, but only one micro-batch's activations live on the GPU at a time.
+                acc = collections.defaultdict(float)
+                for m in range(0, len(mb), args.micro_batch_size):
+                    part = mb[m:m + args.micro_batch_size]
+                    w = len(part) / len(mb)
+                    lp, ent = policy.score([b[0] for b in part], [b[1] for b in part], args.temperature)
+                    old = torch.tensor([b[2] for b in part], device=lp.device)
+                    A = torch.tensor([b[3] for b in part], device=lp.device)
+                    if args.algo == "ppo":
+                        ratio = torch.exp(lp - old)
+                        pg = -torch.min(ratio * A, ratio.clamp(1 - args.clip, 1 + args.clip) * A).mean()
+                        acc["clip_frac"] += w * ((ratio - 1).abs() > args.clip).float().mean().item()
+                    else:
+                        pg = -(lp * A).mean()
+                    (w * (pg - args.ent_coef * ent.mean())).backward()
+                    acc["pg_loss"] += w * pg.item()
+                    acc["entropy"] += w * ent.mean().item()
+                    acc["approx_kl"] += w * (old - lp).mean().item()
+                for m in range(0, len(sb), args.micro_batch_size):
+                    part = sb[m:m + args.micro_batch_size]
+                    w = len(part) / len(sb)
+                    slp, _ = policy.score([b[0] for b in part], [b[1] for b in part])
                     sil = -slp.mean()
-                    loss = loss + args.sil_coef * sil
-                    stats["sil_loss"].append(sil.item())
-                loss.backward()
+                    (w * args.sil_coef * sil).backward()
+                    acc["sil_loss"] += w * sil.item()
                 torch.nn.utils.clip_grad_norm_(policy.trainable_parameters(), 1.0)
                 opt.step()
                 opt.zero_grad(set_to_none=True)
-                stats["pg_loss"].append(pg.item())
-                stats["entropy"].append(ent.mean().item())
-                stats["approx_kl"].append((old - lp).mean().item())
+                for k, v in acc.items():
+                    stats[k].append(v)
 
         # ---- 3. log ----------------------------------------------------
         best_r = [max(rewards[g * G:(g + 1) * G]) for g in range(args.groups)]
@@ -165,6 +177,7 @@ def main() -> None:
             "train_samples": len(batch),
             "elite_size": len(elite),
             "time": time.time() - t0,
+            "gpu_peak_gb": torch.cuda.max_memory_allocated() / 2 ** 30 if torch.cuda.is_available() else 0.0,
             **{k: st.mean(v) for k, v in stats.items()},
         }
         log.write(json.dumps(rec) + "\n")
@@ -172,7 +185,9 @@ def main() -> None:
         print(f"it {it:4d} | R {rec['reward_mean']:+.3f} best-of-G {rec['reward_best_of_group']:+.3f} | "
               f"beat {rec['beats_greedy']:.2f} worse {rec['worse_than_greedy']:.2f} inv {rec['invalid_rate']:.3f} | "
               f"H {rec.get('entropy', float('nan')):.3f} kl {rec.get('approx_kl', float('nan')):+.4f} | "
-              f"n {len(batch)} elite {len(elite)} | {rec['time']:.0f}s", flush=True)
+              f"n {len(batch)} elite {len(elite)} | mem {rec['gpu_peak_gb']:.1f}G | {rec['time']:.0f}s", flush=True)
+        if torch.cuda.is_available():
+            torch.cuda.reset_peak_memory_stats()
         if it % args.eval_every == 0 or it == args.iters:
             evaluate(it)
             policy.save(os.path.join(args.out, "last"))

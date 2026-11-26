@@ -43,6 +43,7 @@ def main() -> None:
     ap.add_argument("--instances", type=int, default=3000)
     ap.add_argument("--steps", type=int, default=600)
     ap.add_argument("--batch-size", type=int, default=32)
+    ap.add_argument("--micro-batch-size", type=int, default=8, help="gradient-accumulation chunk (memory only)")
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--warmup", type=int, default=30)
     ap.add_argument("--lora-r", type=int, default=16)
@@ -68,15 +69,19 @@ def main() -> None:
             order, ptr = rng.sample(range(len(data)), len(data)), 0
         batch = [data[k] for k in order[ptr:ptr + args.batch_size]]
         ptr += args.batch_size
-        lp, _ = policy.score([b[0] for b in batch], [b[1] for b in batch])
-        loss = -lp.mean()
-        loss.backward()
+        loss_val = 0.0
+        for m in range(0, len(batch), args.micro_batch_size):  # gradient accumulation
+            part = batch[m:m + args.micro_batch_size]
+            lp, _ = policy.score([b[0] for b in part], [b[1] for b in part])
+            part_loss = -lp.mean() * len(part) / len(batch)
+            part_loss.backward()
+            loss_val += part_loss.item()
         torch.nn.utils.clip_grad_norm_(policy.trainable_parameters(), 1.0)
         opt.step()
         sched.step()
         opt.zero_grad(set_to_none=True)
         if step % 10 == 0 or step == 1:
-            rec = {"step": step, "loss": loss.item(), "time": time.time() - t0}
+            rec = {"step": step, "loss": loss_val, "time": time.time() - t0}
             log.write(json.dumps(rec) + "\n")
             log.flush()
             print(rec, flush=True)
