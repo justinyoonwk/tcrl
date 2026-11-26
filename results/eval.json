@@ -1,0 +1,428 @@
+{
+  "in_dist": {
+    "optimal (DP oracle)": {
+      "gap_bits": 0.0,
+      "cost_ratio_geo": 1.0,
+      "optimal_rate": 1,
+      "beats_greedy": 0.695,
+      "worse_than_greedy": 0,
+      "valid_rate": 1.0
+    },
+    "greedy-cost (SFT teacher)": {
+      "gap_bits": 0.6599739245078777,
+      "cost_ratio_geo": 1.5800540653284085,
+      "optimal_rate": 0.305,
+      "beats_greedy": 0,
+      "worse_than_greedy": 0,
+      "valid_rate": 1.0
+    },
+    "greedy-size": {
+      "gap_bits": 0.7882566841901401,
+      "cost_ratio_geo": 1.7269863550949223,
+      "optimal_rate": 0.25,
+      "beats_greedy": 0.42,
+      "worse_than_greedy": 0.5,
+      "valid_rate": 1.0
+    },
+    "random": {
+      "gap_bits": 3.1507286079529453,
+      "cost_ratio_geo": 8.881039858335189,
+      "optimal_rate": 0.02,
+      "beats_greedy": 0.085,
+      "worse_than_greedy": 0.885,
+      "valid_rate": 1.0
+    },
+    "random best-of-8": {
+      "gap_bits": 1.009146477350357,
+      "cost_ratio_geo": 2.012719988811844,
+      "optimal_rate": 0.165,
+      "beats_greedy": 0.3,
+      "worse_than_greedy": 0.56,
+      "valid_rate": 1.0
+    },
+    "base (greedy decode)": {
+      "gap_bits": 0.7271469288778779,
+      "cost_ratio_geo": 1.6553622111842052,
+      "optimal_rate": 0.29,
+      "beats_greedy": 0,
+      "worse_than_greedy": 0.02,
+      "valid_rate": 0,
+      "episode_valid_rate": 0,
+      "numerically_verified": 1
+    },
+    "base best-of-8": {
+      "gap_bits": 0.6381592175203524,
+      "cost_ratio_geo": 1.5563421033771234,
+      "optimal_rate": 0.32,
+      "beats_greedy": 0.03,
+      "worse_than_greedy": 0,
+      "valid_rate": 0,
+      "episode_valid_rate": 0,
+      "numerically_verified": 1
+    },
+    "sft (greedy decode)": {
+      "gap_bits": 0.7737655136291891,
+      "cost_ratio_geo": 1.7097264452622498,
+      "optimal_rate": 0.22,
+      "beats_greedy": 0,
+      "worse_than_greedy": 0.29,
+      "valid_rate": 1,
+      "episode_valid_rate": 1,
+      "numerically_verified": 1
+    },
+    "sft best-of-8": {
+      "gap_bits": 0.6346439221430614,
+      "cost_ratio_geo": 1.5525545099576792,
+      "optimal_rate": 0.29,
+      "beats_greedy": 0.05,
+      "worse_than_greedy": 0.07,
+      "valid_rate": 1,
+      "episode_valid_rate": 0.99875,
+      "numerically_verified": 1
+    },
+    "rl (greedy decode)": {
+      "gap_bits": 0.7737655136291891,
+      "cost_ratio_geo": 1.7097264452622498,
+      "optimal_rate": 0.22,
+      "beats_greedy": 0,
+      "worse_than_greedy": 0.29,
+      "valid_rate": 1,
+      "episode_valid_rate": 1,
+      "numerically_verified": 1
+    },
+    "rl best-of-8": {
+      "gap_bits": 0.6552992637415246,
+      "cost_ratio_geo": 1.5749426156177746,
+      "optimal_rate": 0.29,
+      "beats_greedy": 0.05,
+      "worse_than_greedy": 0.06,
+      "valid_rate": 1,
+      "episode_valid_rate": 0.996875,
+      "numerically_verified": 1
+    },
+    "rl_no_sil (greedy decode)": {
+      "gap_bits": 0.7881544053047304,
+      "cost_ratio_geo": 1.726863925909629,
+      "optimal_rate": 0.23,
+      "beats_greedy": 0.02,
+      "worse_than_greedy": 0.305,
+      "valid_rate": 1,
+      "episode_valid_rate": 1,
+      "numerically_verified": 1
+    },
+    "rl_no_sil best-of-8": {
+      "gap_bits": 0.7402123959582763,
+      "cost_ratio_geo": 1.6704217430163935,
+      "optimal_rate": 0.24,
+      "beats_greedy": 0.025,
+      "worse_than_greedy": 0.255,
+      "valid_rate": 1,
+      "episode_valid_rate": 1,
+      "numerically_verified": 1
+    },
+    "rl_reinforce (greedy decode)": {
+      "gap_bits": 0.7737655136291891,
+      "cost_ratio_geo": 1.7097264452622498,
+      "optimal_rate": 0.22,
+      "beats_greedy": 0,
+      "worse_than_greedy": 0.29,
+      "valid_rate": 1,
+      "episode_valid_rate": 1,
+      "numerically_verified": 1
+    },
+    "rl_reinforce best-of-8": {
+      "gap_bits": 0.6524563324165454,
+      "cost_ratio_geo": 1.5718421370696694,
+      "optimal_rate": 0.285,
+      "beats_greedy": 0.065,
+      "worse_than_greedy": 0.085,
+      "valid_rate": 1,
+      "episode_valid_rate": 0.998125,
+      "numerically_verified": 1
+    }
+  },
+  "ood_size": {
+    "optimal (DP oracle)": {
+      "gap_bits": 0.0,
+      "cost_ratio_geo": 1.0,
+      "optimal_rate": 1,
+      "beats_greedy": 0.88,
+      "worse_than_greedy": 0,
+      "valid_rate": 1.0
+    },
+    "greedy-cost (SFT teacher)": {
+      "gap_bits": 1.224238253180864,
+      "cost_ratio_geo": 2.3363205879124904,
+      "optimal_rate": 0.12,
+      "beats_greedy": 0,
+      "worse_than_greedy": 0,
+      "valid_rate": 1.0
+    },
+    "greedy-size": {
+      "gap_bits": 1.0299825163099037,
+      "cost_ratio_geo": 2.0419995047410864,
+      "optimal_rate": 0.06,
+      "beats_greedy": 0.555,
+      "worse_than_greedy": 0.445,
+      "valid_rate": 1.0
+    },
+    "random": {
+      "gap_bits": 4.604462070538275,
+      "cost_ratio_geo": 24.32658784471182,
+      "optimal_rate": 0,
+      "beats_greedy": 0.12,
+      "worse_than_greedy": 0.88,
+      "valid_rate": 1.0
+    },
+    "random best-of-8": {
+      "gap_bits": 1.8926767024416125,
+      "cost_ratio_geo": 3.713235206743701,
+      "optimal_rate": 0.01,
+      "beats_greedy": 0.35,
+      "worse_than_greedy": 0.65,
+      "valid_rate": 1.0
+    },
+    "base (greedy decode)": {
+      "gap_bits": 1.2194066864470956,
+      "cost_ratio_geo": 2.3285093681016447,
+      "optimal_rate": 0.12,
+      "beats_greedy": 0.005,
+      "worse_than_greedy": 0.01,
+      "valid_rate": 0,
+      "episode_valid_rate": 0,
+      "numerically_verified": 1
+    },
+    "base best-of-8": {
+      "gap_bits": 1.203144310431172,
+      "cost_ratio_geo": 2.3024092773809484,
+      "optimal_rate": 0.12,
+      "beats_greedy": 0.055,
+      "worse_than_greedy": 0,
+      "valid_rate": 0,
+      "episode_valid_rate": 0,
+      "numerically_verified": 1
+    },
+    "sft (greedy decode)": {
+      "gap_bits": 1.408243728808473,
+      "cost_ratio_geo": 2.654138633332916,
+      "optimal_rate": 0.05,
+      "beats_greedy": 0.035,
+      "worse_than_greedy": 0.405,
+      "valid_rate": 1,
+      "episode_valid_rate": 1,
+      "numerically_verified": 1
+    },
+    "sft best-of-8": {
+      "gap_bits": 1.1645743242775377,
+      "cost_ratio_geo": 2.241670640261267,
+      "optimal_rate": 0.09,
+      "beats_greedy": 0.12,
+      "worse_than_greedy": 0.13,
+      "valid_rate": 1,
+      "episode_valid_rate": 0.99375,
+      "numerically_verified": 1
+    },
+    "rl (greedy decode)": {
+      "gap_bits": 1.408243728808473,
+      "cost_ratio_geo": 2.654138633332916,
+      "optimal_rate": 0.05,
+      "beats_greedy": 0.035,
+      "worse_than_greedy": 0.405,
+      "valid_rate": 1,
+      "episode_valid_rate": 1,
+      "numerically_verified": 1
+    },
+    "rl best-of-8": {
+      "gap_bits": 1.1710436987281578,
+      "cost_ratio_geo": 2.2517453758204,
+      "optimal_rate": 0.1,
+      "beats_greedy": 0.1,
+      "worse_than_greedy": 0.14,
+      "valid_rate": 1,
+      "episode_valid_rate": 0.99625,
+      "numerically_verified": 1
+    },
+    "rl_no_sil (greedy decode)": {
+      "gap_bits": 1.389326376496768,
+      "cost_ratio_geo": 2.6195633949726895,
+      "optimal_rate": 0.04,
+      "beats_greedy": 0.05,
+      "worse_than_greedy": 0.455,
+      "valid_rate": 1,
+      "episode_valid_rate": 1,
+      "numerically_verified": 1
+    },
+    "rl_no_sil best-of-8": {
+      "gap_bits": 1.2729123828638251,
+      "cost_ratio_geo": 2.4164889251548907,
+      "optimal_rate": 0.06,
+      "beats_greedy": 0.075,
+      "worse_than_greedy": 0.37,
+      "valid_rate": 1,
+      "episode_valid_rate": 0.9975,
+      "numerically_verified": 1
+    },
+    "rl_reinforce (greedy decode)": {
+      "gap_bits": 1.408243728808473,
+      "cost_ratio_geo": 2.654138633332916,
+      "optimal_rate": 0.05,
+      "beats_greedy": 0.035,
+      "worse_than_greedy": 0.405,
+      "valid_rate": 1,
+      "episode_valid_rate": 1,
+      "numerically_verified": 1
+    },
+    "rl_reinforce best-of-8": {
+      "gap_bits": 1.1788954554408912,
+      "cost_ratio_geo": 2.2640337356010747,
+      "optimal_rate": 0.095,
+      "beats_greedy": 0.075,
+      "worse_than_greedy": 0.125,
+      "valid_rate": 1,
+      "episode_valid_rate": 0.99125,
+      "numerically_verified": 1
+    }
+  },
+  "ood_topology": {
+    "optimal (DP oracle)": {
+      "gap_bits": 0.0,
+      "cost_ratio_geo": 1.0,
+      "optimal_rate": 1,
+      "beats_greedy": 0.815,
+      "worse_than_greedy": 0,
+      "valid_rate": 1.0
+    },
+    "greedy-cost (SFT teacher)": {
+      "gap_bits": 0.7615000903420505,
+      "cost_ratio_geo": 1.695252403925405,
+      "optimal_rate": 0.185,
+      "beats_greedy": 0,
+      "worse_than_greedy": 0,
+      "valid_rate": 1.0
+    },
+    "greedy-size": {
+      "gap_bits": 1.3860265312392366,
+      "cost_ratio_geo": 2.6135785711946053,
+      "optimal_rate": 0.1,
+      "beats_greedy": 0.375,
+      "worse_than_greedy": 0.605,
+      "valid_rate": 1.0
+    },
+    "random": {
+      "gap_bits": 5.84700057951343,
+      "cost_ratio_geo": 57.560235098712944,
+      "optimal_rate": 0.005,
+      "beats_greedy": 0.03,
+      "worse_than_greedy": 0.965,
+      "valid_rate": 1.0
+    },
+    "random best-of-8": {
+      "gap_bits": 2.5321280455461554,
+      "cost_ratio_geo": 5.784242532430645,
+      "optimal_rate": 0.025,
+      "beats_greedy": 0.18,
+      "worse_than_greedy": 0.81,
+      "valid_rate": 1.0
+    },
+    "base (greedy decode)": {
+      "gap_bits": 0.7642904808702585,
+      "cost_ratio_geo": 1.6985344515777958,
+      "optimal_rate": 0.185,
+      "beats_greedy": 0,
+      "worse_than_greedy": 0.005,
+      "valid_rate": 0,
+      "episode_valid_rate": 0,
+      "numerically_verified": 1
+    },
+    "base best-of-8": {
+      "gap_bits": 0.7189356968488568,
+      "cost_ratio_geo": 1.645967325610912,
+      "optimal_rate": 0.185,
+      "beats_greedy": 0.06,
+      "worse_than_greedy": 0,
+      "valid_rate": 0,
+      "episode_valid_rate": 0,
+      "numerically_verified": 1
+    },
+    "sft (greedy decode)": {
+      "gap_bits": 0.9521366376118426,
+      "cost_ratio_geo": 1.9347358893393662,
+      "optimal_rate": 0.115,
+      "beats_greedy": 0.01,
+      "worse_than_greedy": 0.305,
+      "valid_rate": 1,
+      "episode_valid_rate": 1,
+      "numerically_verified": 1
+    },
+    "sft best-of-8": {
+      "gap_bits": 0.7879704553584908,
+      "cost_ratio_geo": 1.7266437572205493,
+      "optimal_rate": 0.16,
+      "beats_greedy": 0.075,
+      "worse_than_greedy": 0.07,
+      "valid_rate": 1,
+      "episode_valid_rate": 0.9975,
+      "numerically_verified": 1
+    },
+    "rl (greedy decode)": {
+      "gap_bits": 0.9521366376118426,
+      "cost_ratio_geo": 1.9347358893393662,
+      "optimal_rate": 0.115,
+      "beats_greedy": 0.01,
+      "worse_than_greedy": 0.305,
+      "valid_rate": 1,
+      "episode_valid_rate": 1,
+      "numerically_verified": 1
+    },
+    "rl best-of-8": {
+      "gap_bits": 0.7550651114002145,
+      "cost_ratio_geo": 1.6877077598024288,
+      "optimal_rate": 0.18,
+      "beats_greedy": 0.07,
+      "worse_than_greedy": 0.07,
+      "valid_rate": 1,
+      "episode_valid_rate": 0.996875,
+      "numerically_verified": 1
+    },
+    "rl_no_sil (greedy decode)": {
+      "gap_bits": 1.0282019531098692,
+      "cost_ratio_geo": 2.039480839127945,
+      "optimal_rate": 0.14,
+      "beats_greedy": 0.04,
+      "worse_than_greedy": 0.325,
+      "valid_rate": 1,
+      "episode_valid_rate": 1,
+      "numerically_verified": 1
+    },
+    "rl_no_sil best-of-8": {
+      "gap_bits": 0.8546629557176982,
+      "cost_ratio_geo": 1.8083362399174645,
+      "optimal_rate": 0.145,
+      "beats_greedy": 0.065,
+      "worse_than_greedy": 0.225,
+      "valid_rate": 1,
+      "episode_valid_rate": 0.999375,
+      "numerically_verified": 1
+    },
+    "rl_reinforce (greedy decode)": {
+      "gap_bits": 0.9521366376118426,
+      "cost_ratio_geo": 1.9347358893393662,
+      "optimal_rate": 0.115,
+      "beats_greedy": 0.01,
+      "worse_than_greedy": 0.305,
+      "valid_rate": 1,
+      "episode_valid_rate": 1,
+      "numerically_verified": 1
+    },
+    "rl_reinforce best-of-8": {
+      "gap_bits": 0.7889198531498532,
+      "cost_ratio_geo": 1.7277803877773832,
+      "optimal_rate": 0.175,
+      "beats_greedy": 0.06,
+      "worse_than_greedy": 0.08,
+      "valid_rate": 1,
+      "episode_valid_rate": 0.99875,
+      "numerically_verified": 1
+    }
+  }
+}

@@ -7,8 +7,168 @@
 - **핵심 질문**: 값싼 휴리스틱(greedy)을 SFT로 모방한 LLM이, oracle 없이 **실행 결과만으로** RL을 통해 teacher를 넘어설 수 있는가?
 - **RL 구현**: TRL 등 라이브러리 없이 multi-step GRPO(PPO-clip surrogate, group baseline, self-imitation)를 직접 구현했습니다.
 
-> 결과 수치는 아직 없습니다. 이 저장소의 코드는 Mac에서 단위 테스트와 초소형 모델 스모크 테스트까지만 검증했고,
-> 본 학습은 GPU에서 `scripts/run_all.sh`로 돌린 뒤 `results/eval.md`, `results/curves.png`가 채워집니다.
+> **결론부터: 이번 실행에서 RL은 greedy teacher를 넘지 못했고, SFT 시작점보다도 나아지지 않았습니다.**
+> RL 3종(PPO+SIL / PPO / REINFORCE) 중 두 개는 val 기준 최고 체크포인트가 RL 시작 시점(= SFT)이었습니다.
+> 학습 중 샘플 정책의 보상은 올랐지만, 그 개선은 샘플링 실수를 줄이는 데 그쳤고 greedy decode 정책은 좋아지지 않았습니다.
+> 아래 [결과](#결과)에 수치, 시도한 하이퍼파라미터, 원인 분석을 그대로 기록했습니다.
+
+## 결과
+
+RTX 3090 24GB(Windows 10, torch 2.11.0+cu128, transformers 5.24.1) 1대, 단일 시드입니다.
+벤치마크는 suite당 200개 고정 인스턴스, 체크포인트 선택은 `val` suite(100개)로만 했습니다.
+LLM이 낸 모든 경로는 `verify.py`로 수치 검증했고 모두 통과했습니다(`results/eval.json`의 `numerically_verified` = 1.0).
+
+### 요약 (greedy decode)
+
+| suite | greedy (teacher) gap | SFT gap | RL (PPO+SIL) gap | SFT·RL beats greedy % | SFT·RL worse than greedy % | valid % |
+|---|---|---|---|---|---|---|
+| `in_dist` | **0.660** | 0.774 | 0.774 | 0.0 | 29.0 | 100 |
+| `ood_size` | **1.224** | 1.408 | 1.408 | 3.5 | 40.5 | 100 |
+| `ood_topology` | **0.762** | 0.952 | 0.952 | 1.0 | 30.5 | 100 |
+
+gap = 최적해(DP) 대비 평균 log2 비용 비율(bit, 낮을수록 좋음). RL(PPO+SIL)의 val 최고 체크포인트가 iteration 0이었기 때문에
+`runs/rl/best`는 SFT 어댑터와 바이트 단위로 같고, 그래서 SFT와 RL 행이 똑같습니다.
+
+### 전체 표 (`results/eval.md`)
+
+읽는 법:
+- **`valid %` 열과 함께 읽어야 합니다.** invalid 에피소드는 나머지를 greedy로 완성해 비용을 매기므로(guardrail), 형식을 못 맞추는 모델은
+  비용이 greedy와 비슷하게 나옵니다. `base`(튜닝 전 Qwen2.5-0.5B-Instruct)는 세 suite 모두 **valid 0%** 이고, gap이 greedy와 비슷한 것은
+  base가 계획을 잘해서가 아니라 greedy fallback의 비용입니다.
+- `best-of-8`은 temperature 1.0으로 8개를 샘플링한 뒤 비용 모델(verifier)로 가장 싼 것을 고른 결과이고, 탐색량이 같은 `random best-of-8`과 비교해야 합니다.
+- `rl`, `rl_reinforce`의 best 어댑터는 SFT와 같은 가중치입니다. 이 두 행과 `sft` 행의 best-of-8 차이(최대 0.03 bit)는 샘플링 노이즈의 크기로 보면 됩니다.
+
+#### in_dist
+
+| method | gap to optimal (bits) | cost / optimal | optimal % | beats greedy % | worse than greedy % | valid % |
+|---|---|---|---|---|---|---|
+| optimal (DP oracle) | 0.000 | 1.000x | 100.0 | 69.5 | 0.0 | 100.0 |
+| greedy-cost (SFT teacher) | 0.660 | 1.580x | 30.5 | 0.0 | 0.0 | 100.0 |
+| greedy-size | 0.788 | 1.727x | 25.0 | 42.0 | 50.0 | 100.0 |
+| random | 3.151 | 8.881x | 2.0 | 8.5 | 88.5 | 100.0 |
+| random best-of-8 | 1.009 | 2.013x | 16.5 | 30.0 | 56.0 | 100.0 |
+| base (greedy decode) | 0.727 | 1.655x | 29.0 | 0.0 | 2.0 | 0.0 |
+| base best-of-8 | 0.638 | 1.556x | 32.0 | 3.0 | 0.0 | 0.0 |
+| sft (greedy decode) | 0.774 | 1.710x | 22.0 | 0.0 | 29.0 | 100.0 |
+| sft best-of-8 | 0.635 | 1.553x | 29.0 | 5.0 | 7.0 | 100.0 |
+| rl (greedy decode) | 0.774 | 1.710x | 22.0 | 0.0 | 29.0 | 100.0 |
+| rl best-of-8 | 0.655 | 1.575x | 29.0 | 5.0 | 6.0 | 100.0 |
+| rl_no_sil (greedy decode) | 0.788 | 1.727x | 23.0 | 2.0 | 30.5 | 100.0 |
+| rl_no_sil best-of-8 | 0.740 | 1.670x | 24.0 | 2.5 | 25.5 | 100.0 |
+| rl_reinforce (greedy decode) | 0.774 | 1.710x | 22.0 | 0.0 | 29.0 | 100.0 |
+| rl_reinforce best-of-8 | 0.652 | 1.572x | 28.5 | 6.5 | 8.5 | 100.0 |
+
+#### ood_size
+
+| method | gap to optimal (bits) | cost / optimal | optimal % | beats greedy % | worse than greedy % | valid % |
+|---|---|---|---|---|---|---|
+| optimal (DP oracle) | 0.000 | 1.000x | 100.0 | 88.0 | 0.0 | 100.0 |
+| greedy-cost (SFT teacher) | 1.224 | 2.336x | 12.0 | 0.0 | 0.0 | 100.0 |
+| greedy-size | 1.030 | 2.042x | 6.0 | 55.5 | 44.5 | 100.0 |
+| random | 4.604 | 24.327x | 0.0 | 12.0 | 88.0 | 100.0 |
+| random best-of-8 | 1.893 | 3.713x | 1.0 | 35.0 | 65.0 | 100.0 |
+| base (greedy decode) | 1.219 | 2.329x | 12.0 | 0.5 | 1.0 | 0.0 |
+| base best-of-8 | 1.203 | 2.302x | 12.0 | 5.5 | 0.0 | 0.0 |
+| sft (greedy decode) | 1.408 | 2.654x | 5.0 | 3.5 | 40.5 | 100.0 |
+| sft best-of-8 | 1.165 | 2.242x | 9.0 | 12.0 | 13.0 | 100.0 |
+| rl (greedy decode) | 1.408 | 2.654x | 5.0 | 3.5 | 40.5 | 100.0 |
+| rl best-of-8 | 1.171 | 2.252x | 10.0 | 10.0 | 14.0 | 100.0 |
+| rl_no_sil (greedy decode) | 1.389 | 2.620x | 4.0 | 5.0 | 45.5 | 100.0 |
+| rl_no_sil best-of-8 | 1.273 | 2.416x | 6.0 | 7.5 | 37.0 | 100.0 |
+| rl_reinforce (greedy decode) | 1.408 | 2.654x | 5.0 | 3.5 | 40.5 | 100.0 |
+| rl_reinforce best-of-8 | 1.179 | 2.264x | 9.5 | 7.5 | 12.5 | 100.0 |
+
+#### ood_topology
+
+| method | gap to optimal (bits) | cost / optimal | optimal % | beats greedy % | worse than greedy % | valid % |
+|---|---|---|---|---|---|---|
+| optimal (DP oracle) | 0.000 | 1.000x | 100.0 | 81.5 | 0.0 | 100.0 |
+| greedy-cost (SFT teacher) | 0.762 | 1.695x | 18.5 | 0.0 | 0.0 | 100.0 |
+| greedy-size | 1.386 | 2.614x | 10.0 | 37.5 | 60.5 | 100.0 |
+| random | 5.847 | 57.560x | 0.5 | 3.0 | 96.5 | 100.0 |
+| random best-of-8 | 2.532 | 5.784x | 2.5 | 18.0 | 81.0 | 100.0 |
+| base (greedy decode) | 0.764 | 1.699x | 18.5 | 0.0 | 0.5 | 0.0 |
+| base best-of-8 | 0.719 | 1.646x | 18.5 | 6.0 | 0.0 | 0.0 |
+| sft (greedy decode) | 0.952 | 1.935x | 11.5 | 1.0 | 30.5 | 100.0 |
+| sft best-of-8 | 0.788 | 1.727x | 16.0 | 7.5 | 7.0 | 100.0 |
+| rl (greedy decode) | 0.952 | 1.935x | 11.5 | 1.0 | 30.5 | 100.0 |
+| rl best-of-8 | 0.755 | 1.688x | 18.0 | 7.0 | 7.0 | 100.0 |
+| rl_no_sil (greedy decode) | 1.028 | 2.039x | 14.0 | 4.0 | 32.5 | 100.0 |
+| rl_no_sil best-of-8 | 0.855 | 1.808x | 14.5 | 6.5 | 22.5 | 100.0 |
+| rl_reinforce (greedy decode) | 0.952 | 1.935x | 11.5 | 1.0 | 30.5 | 100.0 |
+| rl_reinforce best-of-8 | 0.789 | 1.728x | 17.5 | 6.0 | 8.0 | 100.0 |
+
+### 학습 곡선
+
+![training curves](results/curves.png)
+
+왼쪽부터 val gap(greedy decode), 샘플 보상(greedy 대비 절약 bit, temperature 1.3), greedy를 이긴 롤아웃 비율, 행동 토큰 엔트로피.
+
+### 해석
+
+1. **SFT가 teacher를 완전히 모방하지 못했습니다.** valid는 100%이지만 greedy decode gap이 teacher보다 0.11~0.19 bit 나쁘고,
+   인스턴스의 29~41%에서 greedy보다 비쌉니다. val 인스턴스에서 greedy 결정의 21%가 "최소 스텝 비용 동점"이었고(인스턴스의 58%가 동점을 1개 이상 포함),
+   greedy는 이 동점을 프롬프트에 없는 결과 텐서 크기로 깹니다. 모방 오류가 주로 여기서 나온다고 추정합니다(검증하지는 않았습니다).
+   SFT를 1200 step으로 늘려도 val gap이 0.682 → 0.738로 나아지지 않았습니다.
+2. **RL은 greedy decode 정책을 개선하지 못했습니다.** 샘플 보상은 −0.35 → 약 −0.12 bit로 올랐지만(곡선 2번째 패널), 같은 기간 엔트로피가 0.10 → 0.03으로 떨어졌습니다.
+   즉 RL이 학습한 것은 "temperature 샘플링에서 나오는 실수를 줄이기"(분포를 뾰족하게)였고, greedy를 이기는 롤아웃은 내내 1~3%에 머물렀습니다.
+   val gap은 PPO+SIL에서 0.682 → 0.72 근처로 나빠진 채 유지됐고, PPO와 REINFORCE는 0.68~0.76 사이를 오가며 시작점을 의미 있게 넘지 못했습니다.
+3. **버그가 아니라 신호/일반화 문제로 판단한 근거.** 같은 업데이트 코드로 **고정된 32개 인스턴스만** 반복 학습시키면 greedy decode 보상이
+   −0.27 → +0.11 bit로 3 iteration 만에 greedy를 넘었습니다(업데이트 후 Σ A·Δlogp > 0도 매 iteration 확인). 업데이트는 맞게 작동하고,
+   매 iteration 새로 뽑는 인스턴스에서 greedy를 이기는 드문 롤아웃(1~3%)으로부터 일반화되는 규칙을 배우지 못한 것입니다.
+4. **verifier 기반 탐색(best-of-8)은 효과가 있지만, 그 효과는 RL이 아니라 SFT에서 옵니다.** 같은 K=8에서 SFT best-of-8은 `random best-of-8`보다
+   크게 낫습니다(in_dist 0.635 vs 1.009, ood_size 1.165 vs 1.893, ood_topology 0.788 vs 2.532). in_dist·ood_size에서는 평균 gap이 greedy보다
+   조금 낮지만(0.635 vs 0.660, 1.165 vs 1.224), 인스턴스 단위로는 이기는 비율(5%, 12%)과 지는 비율(7%, 13%)이 비슷하고, ood_topology에서는 greedy보다 나쁩니다(0.788 vs 0.762).
+   RL 어댑터의 best-of-8은 SFT보다 좋지 않고, 특히 `rl_no_sil`은 엔트로피가 줄어 샘플 다양성이 떨어지면서 best-of-8이 SFT보다 0.07~0.11 bit 나빠졌습니다.
+
+### Ablation (PPO+SIL vs PPO vs REINFORCE)
+
+세 run 모두 같은 SFT 어댑터, lr 3e-6, temperature 1.3, 300 iteration입니다.
+
+| run | val 최고 (iteration) | val 마지막 (300) | 테스트 greedy decode gap (in_dist / ood_size / ood_topology) | 학습 시간 |
+|---|---|---|---|---|
+| PPO + SIL (`rl`) | 0.682 (0, = SFT) | 0.724 | 0.774 / 1.408 / 0.952 (= SFT) | 2.1 h |
+| PPO (`rl_no_sil`) | 0.676 (120) | 0.696 | 0.788 / 1.389 / 1.028 | 1.6 h |
+| REINFORCE (`rl_reinforce`) | 0.682 (0, = SFT) | 0.706 | 0.774 / 1.408 / 0.952 (= SFT) | 1.1 h |
+
+- 셋 다 SFT를 넘지 못했으므로 알고리즘 간 우열을 주장할 근거는 없습니다. val 최고가 시작점과 다른 것은 PPO뿐인데, 그 차이(0.006 bit)는 val 노이즈(±0.02 bit,
+  같은 어댑터를 배치 크기만 바꿔 평가했을 때 0.738 vs 0.751)보다 작고, 테스트에서는 ood_size만 SFT보다 0.02 bit 낫고 in_dist·ood_topology는 더 나쁩니다.
+- PPO+SIL은 elite buffer가 커질수록(최종 799 스텝) val이 시작점보다 나쁜 0.72 근처에 머물렀고 엔트로피가 가장 낮았습니다. SIL이 탐색으로 찾은 해를
+  증류하기보다 정책을 더 빨리 굳힌 것으로 보입니다(추정).
+- REINFORCE(1 epoch, clip 없음)는 업데이트가 가장 작아(kl 중앙값 0.001, 상위 10% 0.008; PPO는 0.011, PPO+SIL은 0.019) val 변동도 가장 작았습니다.
+
+### 실행 기록: 고친 버그와 바꾼 하이퍼파라미터
+
+**고친 버그 (별도 커밋 `8d4c8d0`)**
+- **GPU 메모리 초과로 RL이 10배 느려짐.** GRPO 업데이트가 미니배치 32개의 PPO 그래프와 SIL 32개의 그래프를 동시에 들고 backward해서
+  CUDA 할당 피크가 26.7GB였습니다. Linux라면 OOM이 나지만 Windows 드라이버는 초과분(4.8GB)을 시스템 RAM으로 조용히 넘겨, iteration 하나가
+  27초 → 255초가 됐습니다. `--micro-batch-size`(기본 8) gradient accumulation을 넣어 손실·업데이트는 그대로 두고 피크를 약 6GB로 낮췄습니다(SFT에도 동일 적용).
+  iteration별 GPU 피크 메모리를 로그에 남기도록 했습니다.
+
+**바꾼 하이퍼파라미터 (모두 `val`과 학습 로그만 보고 결정, `scripts/run_all.sh`에 반영)**
+
+| 시도 | 설정 | 관찰 | 조치 |
+|---|---|---|---|
+| SFT | `--steps 600` (기본) | val gap 0.682 (greedy 0.587), valid 100% | greedy 수준이 아니어서 step 증가 시도 |
+| SFT | `--steps 1200` | val gap 0.738 (악화) | 600 step 어댑터를 val로 선택 |
+| RL probe | lr 3e-5 (기본), T 1.0, 20 iter | approx-KL이 iteration 10 이후 0.12~0.48 | README 규칙(kl ≥ 0.05 지속 → lr 감소) |
+| RL | lr 1e-5, T 1.0 | iteration 30에 엔트로피 0.02, 학습 샘플 848 → 24개(그룹 내 롤아웃이 모두 같아 advantage 0), val 0.733 | 30 iter에서 중단, README 규칙(best-of-G 0 근처 고정 → temperature 상향) |
+| RL | lr 1e-5, T 1.3 | kl 0.065 이상 지속, val 0.815 → 0.828 | 40 iter에서 중단, lr 재감소 |
+| **최종** | **lr 3e-6, T 1.3** | PPO+SIL kl 중앙값 0.019(iteration의 16%만 0.05 초과), 300 iter 완주 | ablation 2개에도 동일 적용 |
+
+평가 설정(벤치마크 시드·크기, invalid 처리, best-of-K temperature 1.0, val 기반 체크포인트 선택)은 바꾸지 않았습니다. 중단한 run의 로그는 저장소에 없고(`runs/`는 gitignore),
+위 수치는 그 로그에서 옮긴 것입니다.
+
+**소요 시간 (RTX 3090, GPU 86°C에서 열 스로틀링으로 클럭 약 10% 하락 상태)**: SFT 7분(600 step), 최종 RL 3종 4.8시간(2.1 + 1.6 + 1.1h,
+뒤로 갈수록 그룹 내 롤아웃이 같아져 학습 샘플이 줄며 빨라짐), 벤치마크 20분. 환경 구성부터 결과 정리까지 시행착오 포함 약 7시간.
+
+### 다음에 시도할 것
+
+- **동점 정보를 프롬프트에 노출**: greedy의 tie-break 기준(결과 텐서 크기)을 `pairs`에 함께 주면 SFT 모방 오류의 주원인으로 추정되는 부분을 제거할 수 있습니다.
+- **iteration당 인스턴스 수 증가(B=32 → 128 이상)**: greedy를 이기는 롤아웃이 1~3%뿐이라 iteration당 양의 신호가 거의 없습니다. 고정 인스턴스에서는 학습이 되므로, 신호 대 잡음비가 병목이라고 봅니다.
+- **step-level credit assignment**: 에피소드 전체가 같은 advantage를 공유해, 차이를 만든 한 번의 결정이 다른 결정들에 묻힙니다. 분기 지점만 학습하거나 reward-to-go/value baseline을 쓰는 방법.
+- **엔트로피 유지**: 세 run 모두 엔트로피가 0.10 → 0.03으로 떨어졌습니다. `--ent-coef`를 올리거나 KL-to-SFT 정규화를 넣어 탐색을 유지하는 방법.
+- 다중 시드 반복(현재 단일 시드).
 
 ## 구조
 
@@ -84,11 +244,15 @@ bash scripts/run_all.sh        # SFT -> RL(main + ablation 2개) -> 벤치마크
 개별 실행:
 ```bash
 python -m tcrl.sft --out runs/sft
-python -m tcrl.grpo --init runs/sft/adapter --out runs/rl --iters 300
+python -m tcrl.grpo --init runs/sft/adapter --out runs/rl --iters 300 --lr 3e-6 --temperature 1.3   # 결과에 쓴 설정
 python -m tcrl.evaluate --policy sft=runs/sft/adapter --policy rl=runs/rl/best --k 8
 python -m tcrl.plot --run main=runs/rl
 ```
-CUDA에서는 bf16 autocast가 자동으로 켜집니다. VRAM이 부족하면 `--train-batch-size`, `--rollout-batch-size`를 줄이세요.
+CUDA에서는 bf16 autocast가 자동으로 켜집니다. VRAM이 부족하면 `--micro-batch-size`(gradient accumulation 단위, 업데이트에는 영향 없음)나 `--rollout-batch-size`를 줄이세요.
+
+Windows: `pip install torch`는 CPU 빌드를 받으므로 CUDA 빌드를 먼저 설치하세요(예: `--index-url https://download.pytorch.org/whl/cu128`).
+`run_all.sh`는 Git Bash에서 `source .venv/Scripts/activate` 후 실행합니다. Windows 드라이버는 VRAM이 넘치면 OOM 대신 시스템 RAM을 써서
+조용히 느려지므로, 로그의 `mem` 값(iteration별 GPU 피크)을 확인하세요.
 
 ## 학습 로그에서 볼 것
 
