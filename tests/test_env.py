@@ -80,9 +80,9 @@ def test_illegal_actions_rejected():
 def test_render_roundtrip():
     net = TensorNetwork(("ab", "bc", "cd"), {"a": 1, "b": 2, "c": 3, "d": 1})
     env = ContractionEnv(net)
-    assert env.render() == "dims a:1 b:2 c:3 d:1\nT0 ab\nT1 bc\nT2 cd\npairs 0-1:6 1-2:6"
+    assert env.render() == "dims a:1 b:2 c:3 d:1\nT0 ab\nT1 bc\nT2 cd\npairs 0-1:6>4 1-2:6>3"
     env.step(0, 1)
-    assert env.render() == "dims a:1 c:3 d:1\nT2 cd\nT3 ac\npairs 2-3:5"
+    assert env.render() == "dims a:1 c:3 d:1\nT2 cd\nT3 ac\npairs 2-3:5>2"
 
 
 def test_group_advantages():

@@ -21,8 +21,8 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 SYSTEM_PROMPT = (
     "You are a tensor contraction planner. Each line `Tk idx` is a live tensor and its "
-    "indices; `dims` gives log2 index sizes; `pairs` lists every legal pair with its log2 "
-    "step cost. Contracting a pair creates a new tensor holding the indices that are not "
+    "indices; `dims` gives log2 index sizes; `pairs` lists every legal pair as `i-j:c>r` with "
+    "c the log2 step cost and r the log2 size of the tensor it creates. Contracting a pair creates a new tensor holding the indices that are not "
     "shared. Choose the next pair so that the TOTAL cost of the whole contraction is "
     "minimal. Reply with only `i-j`."
 )

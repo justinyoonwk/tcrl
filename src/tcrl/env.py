@@ -104,7 +104,9 @@ class ContractionEnv:
                                     if live_bits >> self.bit[c] & 1)]
         for i in sorted(self.live):
             lines.append(f"T{i} {self.mask_str(self.live[i]) or '-'}")
-        lines.append("pairs " + " ".join(f"{i}-{j}:{c}" for i, j, c in self.legal_actions()))
+        # each pair: `i-j:c>r` = log2 step cost c, log2 size r of the tensor it creates
+        lines.append("pairs " + " ".join(f"{i}-{j}:{c}>{self.log2w(self.live[i] ^ self.live[j])}"
+                                         for i, j, c in self.legal_actions()))
         return "\n".join(lines)
 
 
