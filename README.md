@@ -1,4 +1,4 @@
-# TCRL — 텐서 축약 계획 LLM 에이전트의 RL post-training
+# TCRL: 텐서 축약 계획 LLM 에이전트의 RL post-training
 
 작은 LLM(Qwen2.5-0.5B + LoRA)을 **검증 가능한 보상(verifiable reward)** 으로 강화학습시켜,
 텐서 네트워크의 축약 순서(contraction path)를 계획하는 multi-step 에이전트로 만드는 프로젝트입니다.
@@ -12,7 +12,7 @@
 > 평균 gap 기준으로 in_dist 0.660 → **0.201** bit, ood_size 1.224 → **0.372**, ood_topology 0.762 → **0.446**입니다.
 > 성공한 방법은 처음 계획한 GRPO가 아니라, 정책 자신으로 탐색하고 그 결과를 증류하는 **approximate policy iteration**(`tcrl.expit`)입니다.
 > 같은 시작점에서 GRPO(PPO+SIL)는 이번에도 SFT를 넘지 못했습니다. 첫 번째 시도(GRPO만, 원래 프롬프트)가 실패한 기록과
-> 그 원인 분석은 [첫 번째 시도](#첫-번째-시도-grpo-원래-프롬프트--실패)에 그대로 남겼습니다.
+> 그 원인 분석은 [첫 번째 시도](#첫-번째-시도-grpo-원래-프롬프트-실패)에 그대로 남겼습니다.
 
 ## 결과
 
@@ -119,13 +119,13 @@ policy iteration의 시간에는 실수로 같은 GPU에서 다른 run이 함께
 
 ### 무엇이 효과가 있었나
 
-**1. 프롬프트에 결과 텐서 크기 노출 (`9cab9aa`).** `pairs`를 `i-j:c`에서 `i-j:c>r`(r = 축약 결과 텐서의 log2 크기)로 바꿨습니다.
+**1. 프롬프트에 결과 텐서 크기 노출 (`84e595d`).** `pairs`를 `i-j:c`에서 `i-j:c>r`(r = 축약 결과 텐서의 log2 크기)로 바꿨습니다.
 첫 번째 시도에서 SFT가 greedy를 모방하지 못한 주원인으로 추정했던 부분입니다. greedy 결정의 21%가 스텝 비용 동점이고,
 greedy는 이 동점을 프롬프트에 없던 결과 크기로 깹니다. 바꾼 뒤 SFT val gap이 0.682 → **0.597**(greedy 0.587)이 되었고,
 테스트에서도 SFT가 greedy와 거의 같아졌습니다(in_dist 0.774 → 0.661, greedy보다 나쁜 비율 29% → 0.5%). 추정이 맞았습니다.
 이 변경은 모델 입력(관측)의 변경이고 평가 설정은 바꾸지 않았습니다. 같은 정보는 greedy-size 휴리스틱도 쓰는, 상태에서 바로 계산되는 정보입니다.
 
-**2. 탐색 방식: 정책 자신으로 결정마다 분기 (`18e8bec`, `tcrl.expit`).** 매 round마다 새 인스턴스 256개에 대해:
+**2. 탐색 방식: 정책 자신으로 결정마다 분기 (`9c95d27`, `tcrl.expit`).** 매 round마다 새 인스턴스 256개에 대해:
 1. 현재 정책을 greedy decode해서 기본 계획을 만듭니다.
 2. 그 계획의 모든 (선택지가 2개 이상인) 결정에서 **다른 합법 행동으로 한 번 분기한 뒤, 나머지는 정책 자신이 greedy decode로 완주**합니다
    (Bertsekas의 rollout 알고리즘, 즉 policy improvement 한 단계). 인스턴스당 약 16개, round당 약 4,200개 에피소드입니다.
@@ -172,12 +172,10 @@ temperature 샘플링으로 탐색하면 같은 계획만 반복해서 나옵니
 | 5 | 25 round 연장(`--init runs/expit/last --seed 1`, optimizer·replay 새로 시작) | round 25가 그때까지의 최고여서 아직 개선 중이라고 판단 | val 최고 0.143 (round 47). 최종 체크포인트 |
 | 6 | ablation 2개 | 탐색 방식과 업데이트 방식 중 무엇이 효과인지 분리 | 위 표 |
 
-**실행 중 실수 (결과에는 영향 없음, 시간에만 영향)**: 큐 스크립트를 재배치하면서 이전 큐 프로세스가 완전히 종료되지 않아, main 연장 run 도중
-약 25분 동안 샘플링 ablation과 GRPO v2가 같은 GPU에서 함께 돌았습니다. 발견 즉시 두 프로세스를 종료하고 출력을 지운 뒤 처음부터 다시 실행했습니다.
-main 연장 run은 그 시간 동안 느려졌을 뿐 계산은 동일합니다(학습 시간 1.29h 중 약 25분이 이 영향).
+**GPU 공유 구간 (결과에는 영향 없음, 시간에만 영향)**: main 연장 run 도중 약 25분 동안 샘플링 ablation과 GRPO v2가 같은 GPU에서 함께 돌았습니다.
+두 run은 종료하고 출력을 지운 뒤 처음부터 다시 실행했습니다. main 연장 run은 그 시간 동안 느려졌을 뿐 계산은 동일합니다(학습 시간 1.29h 중 약 25분).
 
-**소요 시간** (RTX 3090): SFT v2 7분, main policy iteration 2.2시간(0.91 + 1.29h), 샘플링 ablation 0.5시간, GRPO v2 2.2시간, 벤치마크 22분.
-두 번째 시도 전체는 시행착오 포함 약 5.6시간, 첫 번째 시도(약 7시간)와 합쳐 약 12.5시간입니다.
+**학습 시간** (RTX 3090): SFT v2 7분, main policy iteration 2.2시간(0.91 + 1.29h), 샘플링 ablation 0.5시간, GRPO v2 2.2시간, 벤치마크 22분.
 
 ### 한계
 
@@ -186,7 +184,7 @@ main 연장 run은 그 시간 동안 느려졌을 뿐 계산은 동일합니다(
 - 분기 탐색은 round당 약 4,200개 에피소드로, GRPO(iteration당 256개)보다 업데이트당 탐색 비용이 큽니다. 위 표는 같은 학습 시간(약 2.2h) 기준으로 비교한 것입니다.
 - 인스턴스의 16–18.5%에서는 여전히 greedy보다 비쌉니다.
 
-## 첫 번째 시도: GRPO, 원래 프롬프트 — 실패
+## 첫 번째 시도: GRPO, 원래 프롬프트 (실패)
 
 첫 번째 시도는 원래 설계 그대로(`pairs`에 스텝 비용만, RL은 GRPO) 진행했고 **RL이 greedy를 넘지 못했으며 SFT 시작점보다도 나아지지 않았습니다**.
 수치는 `results/v1_old_prompt/`(eval.md, eval.json, curves.png)에 그대로 보관했습니다.
@@ -210,7 +208,7 @@ main 연장 run은 그 시간 동안 느려졌을 뿐 계산은 동일합니다(
 3. 고정된 32개 인스턴스로만 학습시키면 3 iteration 만에 greedy decode가 greedy를 넘어서(−0.27 → +0.11 bit), 업데이트 코드 버그는 아니라고 판단했습니다.
 4. SFT best-of-8은 같은 K의 random best-of-8보다 훨씬 나았지만(in_dist 0.635 vs 1.009), greedy와 비교하면 이기는 비율과 지는 비율이 비슷했습니다.
 
-**고친 버그 (별도 커밋 `8d4c8d0`)**: GRPO 업데이트가 미니배치 32개의 PPO 그래프와 SIL 32개의 그래프를 동시에 들고 backward해서 CUDA 할당 피크가
+**고친 버그 (별도 커밋 `cdac511`)**: GRPO 업데이트가 미니배치 32개의 PPO 그래프와 SIL 32개의 그래프를 동시에 들고 backward해서 CUDA 할당 피크가
 26.7GB였습니다. Windows 드라이버는 초과분(4.8GB)을 OOM 대신 시스템 RAM으로 넘겨 iteration 하나가 27초 → 255초가 됐습니다.
 `--micro-batch-size`(기본 8) gradient accumulation으로 손실·업데이트는 그대로 두고 피크를 약 6GB로 낮췄습니다(SFT에도 동일 적용).
 
@@ -271,16 +269,16 @@ pairs 0-1:10>4 0-2:12>10 1-3:19>17 2-4:12>8 3-4:18>13   <- 합법적인 쌍 `i-j
 **보상.** `r = log2(C_greedy) − log2(C_agent)` (±4로 clip, invalid는 −4). 최적해(oracle)를 쓰지 않고
 값싼 레퍼런스 대비 개선량만 쓰므로, 최적해를 모르는 실제 문제에도 그대로 적용되는 형태입니다.
 
-**Stage 1 — SFT.** greedy(스텝 비용 최소) teacher의 (상태, 행동) 쌍을 모방합니다. teacher는 일부러 약한 휴리스틱입니다:
+**Stage 1: SFT.** greedy(스텝 비용 최소) teacher의 (상태, 행동) 쌍을 모방합니다. teacher는 일부러 약한 휴리스틱입니다:
 `maxdim=6` 설정에서 greedy는 인스턴스의 40~80%에서 최적이 아니고 평균 0.2~0.85 bit(1.15~1.8배) 손해를 봅니다
 (200개 인스턴스 × 패밀리별 측정). 이 격차가 RL이 메워야 할 headroom입니다.
 
-**Stage 2 (main) — approximate policy iteration (`expit.py`).** 매 round마다 새 인스턴스 B개(256)에 대해 정책을 greedy decode하고,
+**Stage 2 (main): approximate policy iteration (`expit.py`).** 매 round마다 새 인스턴스 B개(256)에 대해 정책을 greedy decode하고,
 그 계획의 모든 결정에서 다른 합법 행동으로 한 번 분기한 뒤 나머지를 정책 자신이 완주합니다(rollout 알고리즘).
 후보 중 환경 비용이 가장 낮은 계획(현재 정책 계획 포함, 따라서 정책보다 나쁘지 않음)의 결정을 cross-entropy로 증류합니다.
 greedy 휴리스틱은 후보로도 목표로도 쓰지 않습니다. 탐색을 temperature 샘플링으로 바꾸는 `--no-branch --k K` 옵션이 ablation입니다.
 
-**Stage 2 (ablation) — GRPO.** 매 iteration마다 새 인스턴스 B개 × 롤아웃 G개:
+**Stage 2 (ablation): GRPO.** 매 iteration마다 새 인스턴스 B개 × 롤아웃 G개:
 - advantage = 보상 − 그룹 평균 (critic 없음). 기본은 배치 전체 std로 스케일(`--adv-norm global`)해서 그룹 간 개선 크기를 보존, `group`은 원 논문식 그룹별 std.
 - 에피소드의 모든 결정이 같은 advantage를 공유 (Monte-Carlo, γ=1).
 - PPO clipped surrogate: 샘플링 시 기록한 행동 log-prob으로 importance ratio 계산, 2 epoch.
