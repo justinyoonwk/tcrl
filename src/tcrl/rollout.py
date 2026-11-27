@@ -31,14 +31,17 @@ class Episode:
 
 
 def run_episodes(policy: LLMPolicy, nets: list[TensorNetwork], temperature: float = 1.0,
-                 greedy: bool = False, batch_size: int = 64) -> list[Episode]:
+                 greedy: bool = False, batch_size: int = 64,
+                 envs: list[ContractionEnv] | None = None) -> list[Episode]:
     """One episode per network, all advanced in lock-step so every LLM call is batched.
 
     States with a single legal action are played automatically (no decision to make).
     An unparsable or illegal action ends the episode as invalid; the remainder is
     completed with the greedy heuristic so a cost is always defined (guard-railed agent).
+    `envs` optionally gives mid-episode start states (copied, not modified); the episode's
+    cost and path then include the given prefix.
     """
-    envs = [ContractionEnv(n) for n in nets]
+    envs = [ContractionEnv(n) for n in nets] if envs is None else [e.clone() for e in envs]
     eps = [Episode(n) for n in nets]
     active = list(range(len(nets)))
     while active:
